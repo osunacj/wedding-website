@@ -901,11 +901,6 @@ header .header-content .header-content-inner p {
     background-color: rgba(79, 101, 44, .08);
 }
 
-#guest-count-group.text-muted .rsvp-option {
-    opacity: .45;
-    cursor: not-allowed;
-}
-
 /* Gifts section: three flag "option cards" (reusing .rsvp-options/.rsvp-option
    as-is, same bordered style as the RSVP form) that each reveal one bank
    account's details. No JS - :has() on the shared .gift-picker wrapper
@@ -1114,4 +1109,89 @@ header .header-content .header-content-inner p {
 
 #footer a {
     color: #4f652c;
+}
+
+/* RSVP name lookup: guests pick themselves from the guest list. */
+.rsvp-guest-search {
+    position: relative;
+}
+
+.rsvp-form .rsvp-guest-search input[readonly] {
+    border-color: #4f652c;
+    background-color: rgba(79, 101, 44, .08);
+    padding-right: 100px;
+}
+
+.rsvp-guest-change {
+    position: absolute;
+    right: 12px;
+    top: 38px;
+    border: 0;
+    background: none;
+    padding: 4px;
+    font-size: 13px;
+    color: #a85c66;
+    text-decoration: underline;
+}
+
+.rsvp-guest-results {
+    position: absolute;
+    z-index: 10;
+    left: 0;
+    right: 0;
+    margin: -1px 0 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #3a2a20;
+    background-color: #fff;
+}
+
+.rsvp-guest-results li {
+    padding: 12px 14px;
+    font-family: 'Libre Baskerville', serif;
+    color: #3a2a20;
+    cursor: pointer;
+}
+
+.rsvp-guest-results li + li {
+    border-top: 1px solid rgba(58, 42, 32, .15);
+}
+
+.rsvp-guest-results li:hover,
+.rsvp-guest-results li.is-active {
+    background-color: rgba(79, 101, 44, .08);
+}
+
+.rsvp-other-search {
+    margin-top: 12px;
+}
+
+/* "RSVP already received" popup */
+.rsvp-modal .modal-content {
+    border: 1px solid #3a2a20;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.rsvp-modal .modal-body {
+    padding: 30px 24px;
+}
+
+.rsvp-modal .fa {
+    font-size: 32px;
+    color: #4f652c;
+}
+
+.rsvp-modal h3 {
+    margin: 12px 0;
+    font-family: 'Libre Baskerville', serif;
+    color: #a85c66;
+}
+
+.rsvp-modal p {
+    color: #3a2a20;
+}
+
+.rsvp-modal .btn {
+    margin-top: 10px;
 }

@@ -1,14 +1,14 @@
+import unicodedata
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse
-from django.db.models import Count, Q
 from django.http import Http404, HttpResponseRedirect, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
-from django.views.generic import ListView
 from guests import csv_import
 from guests.forms import RSVPForm
-from guests.models import Guest, Party
+from guests.models import Guest
 
 
 def home(request):
@@ -47,8 +47,35 @@ def gift_account(request, index):
     response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 
-class GuestListView(ListView):
-    model = Guest
+def _normalize(text):
+    # Lowercase and strip accents so "jose" finds "José".
+    decomposed = unicodedata.normalize('NFKD', text or '')
+    return ''.join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
+
+# Keep the lookup from being usable to page through the whole guest list.
+GUEST_SEARCH_MIN_LENGTH = 2
+GUEST_SEARCH_MAX_RESULTS = 8
+
+
+@never_cache
+def guest_search(request):
+    # Backs the name lookups on the RSVP form. A guest matches when every word
+    # typed is the start of some word in their name. `responded` lets the form
+    # tell a guest they've already RSVP'd.
+    terms = _normalize(request.GET.get('q', '')).split()
+    if sum(len(t) for t in terms) < GUEST_SEARCH_MIN_LENGTH:
+        return JsonResponse({'results': []})
+    results = []
+    for guest in Guest.objects.order_by('first_name', 'last_name'):
+        words = _normalize(guest.name).split()
+        if all(any(w.startswith(t) for w in words) for t in terms):
+            results.append({'id': guest.pk, 'name': guest.name, 'responded': guest.is_attending is not None})
+            if len(results) == GUEST_SEARCH_MAX_RESULTS:
+                break
+    response = JsonResponse({'results': results})
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
 
 
 @login_required
@@ -61,30 +88,12 @@ def export_guests(request):
 
 @login_required
 def dashboard(request):
-    parties_with_pending_invites = Party.objects.filter(
-        is_invited=True, is_attending=None
-    ).order_by('category', 'name')
-    attending_guests = Guest.objects.filter(is_attending=True)
-    guests_without_meals = attending_guests.filter(
-        is_child=False
-    ).filter(
-        Q(meal__isnull=True) | Q(meal='')
-    ).order_by(
-        'party__category', 'first_name'
-    )
-    meal_breakdown = attending_guests.exclude(meal=None).values('meal').annotate(count=Count('*'))
-    category_breakdown = attending_guests.values('party__category').annotate(count=Count('*'))
+    guests = Guest.objects.order_by('first_name', 'last_name')
     return render(request, 'guests/dashboard.html', context={
         'couple_name': settings.BRIDE_AND_GROOM,
         'website_url': settings.WEDDING_WEBSITE_URL,
-        'guests': Guest.objects.filter(is_attending=True).count(),
-        'possible_guests': Guest.objects.filter(party__is_invited=True).exclude(is_attending=False).count(),
-        'not_coming_guests': Guest.objects.filter(is_attending=False).count(),
-        'pending_invites': parties_with_pending_invites.count(),
-        'pending_guests': Guest.objects.filter(party__is_invited=True, is_attending=None).count(),
-        'guests_without_meals': guests_without_meals,
-        'meal_breakdown': meal_breakdown,
-        'category_breakdown': category_breakdown,
-        'guestlist': Guest.objects.filter(is_attending=True),
-        'notcoming': Guest.objects.filter(is_attending=False),
+        'total_guests': guests.count(),
+        'attending': guests.filter(is_attending=True),
+        'not_coming': guests.filter(is_attending=False),
+        'pending': guests.filter(is_attending=None),
     })

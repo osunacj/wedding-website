@@ -1,63 +1,58 @@
 from django import forms
+from django.db import transaction
 
-from guests.models import RSVP
-
-# Flat 1-5 for now, open to anyone. Planned: once every guest has an id,
-# cap this per-submission to that guest/party's allowed count instead of a
-# fixed 5 (e.g. build the choice list from Party/Guest data in the view and
-# pass it in here rather than using this fixed list).
-_NUMBER_WORDS = ['One', 'Two', 'Three', 'Four', 'Five']
-GUEST_COUNT_CHOICES = [(str(n), word) for n, word in enumerate(_NUMBER_WORDS, start=1)]
+from guests.models import RSVP, Guest
 
 ATTENDING_CHOICES = [
     ('yes', 'Accept with pleasure'),
     ('no', 'Regretfully decline'),
 ]
 
+GUEST_LIST_ERROR = 'Please find your name on the guest list.'
 
-class RSVPForm(forms.ModelForm):
+
+class RSVPForm(forms.Form):
+    # Set by the name search in the template: only guests on the guest list
+    # can RSVP. Rendered by hand as a hidden input.
+    guest = forms.ModelChoiceField(
+        queryset=Guest.objects.all(),
+        widget=forms.HiddenInput,
+        error_messages={'required': GUEST_LIST_ERROR, 'invalid_choice': GUEST_LIST_ERROR},
+    )
+    # Other guests on the list they're also answering for, added through a
+    # second name search and rendered as checkboxes in the template.
+    guests = forms.ModelMultipleChoiceField(queryset=Guest.objects.all(), required=False)
     is_attending = forms.ChoiceField(choices=ATTENDING_CHOICES, widget=forms.RadioSelect)
-    guest_count = forms.ChoiceField(choices=GUEST_COUNT_CHOICES, required=False, widget=forms.RadioSelect)
 
-    class Meta:
-        model = RSVP
-        # is_attending is deliberately left out here: the form's version of
-        # it is a yes/no ChoiceField (for the radio buttons) rather than the
-        # model's actual BooleanField, and leaving it in Meta.fields makes
-        # ModelForm copy that raw "yes"/"no" string onto the model instance
-        # and validate it as a BooleanField before save() gets to convert
-        # it, which fails. save() below sets it explicitly instead.
-        fields = ['first_name', 'last_name', 'email', 'phone_number', 'guest_count']
+    @property
+    def selected_guest(self):
+        """The guest picked in a bound form, so the template can re-show their name."""
+        if not self.is_bound:
+            return None
+        try:
+            return self.fields['guest'].clean(self['guest'].value())
+        except forms.ValidationError:
+            return None
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['first_name'].widget.attrs.update({
-            'class': 'form-control', 'required': 'required',
-        })
-        self.fields['last_name'].widget.attrs.update({
-            'class': 'form-control', 'required': 'required',
-        })
-        self.fields['email'].widget.attrs.update({
-            'class': 'form-control', 'required': 'required',
-        })
-        self.fields['phone_number'].widget.attrs.update({
-            'class': 'form-control',
-        })
-        # is_attending and guest_count are both rendered by hand in the
-        # template as bordered "option card" radios, not via this widget,
-        # so they don't need form-control attrs here.
+    @property
+    def other_guests(self):
+        """The other guests added in a bound form, so the template can re-show them."""
+        if not self.is_bound:
+            return []
+        try:
+            return list(self.fields['guests'].clean(self['guests'].value()))
+        except forms.ValidationError:
+            return []
 
-    def clean(self):
-        cleaned_data = super().clean()
-        attending = cleaned_data.get('is_attending') == 'yes'
-        if attending and not cleaned_data.get('guest_count'):
-            self.add_error('guest_count', 'Please select how many guests will be attending.')
-        return cleaned_data
-
-    def save(self, commit=True):
-        rsvp = super().save(commit=False)
-        rsvp.is_attending = self.cleaned_data['is_attending'] == 'yes'
-        rsvp.guest_count = int(self.cleaned_data['guest_count']) if rsvp.is_attending else None
-        if commit:
-            rsvp.save()
-        return rsvp
+    @transaction.atomic
+    def save(self):
+        """Create one RSVP per guest responded for, and return them."""
+        submitter = self.cleaned_data['guest']
+        is_attending = self.cleaned_data['is_attending'] == 'yes'
+        guests = {submitter, *self.cleaned_data['guests']}
+        rsvps = RSVP.objects.bulk_create([
+            RSVP(guest=guest, submitted_by=submitter, is_attending=is_attending)
+            for guest in guests
+        ])
+        Guest.objects.filter(pk__in=[g.pk for g in guests]).update(is_attending=is_attending)
+        return rsvps
