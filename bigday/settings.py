@@ -106,6 +106,9 @@ DATABASES = {
         'PASSWORD': env('POSTGRES_PASSWORD'),
         'HOST': env('POSTGRES_SERVER'),
         'PORT': env('POSTGRES_PORT'),
+        # Neon requires TLS: set POSTGRES_SSLMODE=require in production.
+        # "prefer" keeps the local docker-compose Postgres (no TLS) working.
+        'OPTIONS': {'sslmode': env('POSTGRES_SSLMODE', default='prefer')},
     }
 }
 
