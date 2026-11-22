@@ -20,10 +20,14 @@ Run tests:
 python manage.py test              # discovers tests under guests/tests/
 ```
 
+### Testing against Neon locally
+
+Production Postgres is hosted on Neon. `docker-compose.yml` runs Neon Local, which creates a throwaway branch of the Neon project's default branch on start and deletes it on `docker compose down`. It needs `NEON_API_KEY` and `NEON_PROJECT_ID` in `.env`; see the comments in that file for the exact commands (it listens on host port 5432 with user `neon` / password `npg`, and requires `POSTGRES_SSLMODE=require`).
+
 ## Deployment (Docker)
 
 ```bash
-docker-compose up --build          # starts Postgres + Django on port 8080
+docker-compose up --build          # starts Neon Local + Django on port 8080
 ```
 
 The Dockerfile's `CMD` runs collectstatic, migrate, and optional superuser creation automatically before starting nginx + gunicorn.
@@ -46,13 +50,13 @@ Email backend is toggled with `MAIL_BACKEND`: `"console"` (default, logs to stdo
 ## Guest Management Commands
 
 ```bash
-python manage.py import_guests <csv_file>        # CSV must follow exact column order
+python manage.py import_guests <csv_file>        # e.g. guests/guest_list.csv; safe to re-run
 python manage.py wipe_guest_list                 # destructive — resets all guest data
 ```
 
-Guests RSVP through a public form on the homepage (saved to the `RSVP` model), not through emailed/personalized invitation links — there is no invitation-sending system.
+Guests RSVP through a public form on the homepage, not through emailed/personalized invitation links — there is no invitation-sending system. A guest must find their own name on the guest list (`Guest`) to respond, and can also respond for any other guests on the list; each guest responded for gets their own `RSVP` row (with `submitted_by`), and `Guest.is_attending` mirrors their latest answer. There are no parties/households — that model was removed.
 
-CSV import expects columns in this order: `party_name, first_name, last_name, party_type, is_child, category, is_invited, email`.
+CSV import expects a header row and a single `guest_name` column; the first word becomes the first name and the rest the last name.
 
 ## Git Workflow
 
@@ -60,6 +64,5 @@ Use feature branches and PRs for non-trivial changes; direct commits to master i
 
 ## Gotchas
 
-- `Party.type` is hardcoded as `formal/fun/dimagi` — not a configurable enum.
-- The `docker-compose.yml` persists Postgres data in the named volume `postgres-data`, which survives `docker-compose down` but is removed by `docker-compose down -v`. Back up the database before any container teardown in production.
+- `docker-compose.yml` is local-only: its database is a throwaway Neon branch, deleted on `docker compose down`. Don't treat data written there as persistent.
 - The Fabric-based `fabfile.py` (`fab production deploy`) is a legacy deployment path targeting `czue.org`. Docker is the preferred path going forward.
