@@ -6,18 +6,17 @@ from guests.models import Guest
 
 def import_guests(path):
     """
-    Import a CSV with a single guest_name column (header row first). The first
-    word is the first name and the rest is the last name. Guests already on
-    the list are skipped, so re-importing the same file is safe.
+    Import a UTF-8 CSV with first_name and last_name columns (header row
+    first; last_name may be empty). Guests already on the list are skipped,
+    so re-importing the same file is safe.
     """
     with open(path, newline='', encoding='utf-8-sig') as csvfile:
         for row in csv.DictReader(csvfile):
-            name = (row.get('guest_name') or '').strip()
-            if not name:
+            first_name = (row.get('first_name') or '').strip()
+            if not first_name:
                 print('skipping row {}'.format(row))
                 continue
-            first_name, _, last_name = name.partition(' ')
-            Guest.objects.get_or_create(first_name=first_name, last_name=last_name.strip())
+            Guest.objects.get_or_create(first_name=first_name, last_name=(row.get('last_name') or '').strip())
 
 
 def export_guests():
