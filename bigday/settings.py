@@ -108,7 +108,13 @@ DATABASES = {
         'PORT': env('POSTGRES_PORT'),
         # Neon requires TLS: set POSTGRES_SSLMODE=require in production.
         # "prefer" keeps the local docker-compose Postgres (no TLS) working.
-        'OPTIONS': {'sslmode': env('POSTGRES_SSLMODE', default='prefer')},
+        # channel_binding is set explicitly so a PGCHANNELBINDING=require left in
+        # the environment (e.g. copied from Neon's connection snippet) can't
+        # break connections to the non-TLS local Postgres.
+        'OPTIONS': {
+            'sslmode': env('POSTGRES_SSLMODE', default='prefer'),
+            'channel_binding': env('POSTGRES_CHANNEL_BINDING', default='prefer'),
+        },
     }
 }
 

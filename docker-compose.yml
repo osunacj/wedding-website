@@ -1,17 +1,42 @@
 services:
-  neon:
-    container_name: neon-local-wedding
-    image: neondatabase/neon_local:latest
+  # Local development database. Data persists in the postgres-data volume
+  # across `docker compose down` (use `down -v` to wipe it).
+  postgres:
+    container_name: postgres-wedding
+    image: postgres:18
     ports:
       - 5432:5432
     environment:
-      NEON_API_KEY: ${NEON_API_KEY:?set NEON_API_KEY in .env}
-      NEON_PROJECT_ID: ${NEON_PROJECT_ID:?set NEON_PROJECT_ID in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  # Optional: a throwaway branch of the Neon project, deleted on `down`.
+  # Start it instead of `postgres` with: docker compose --profile neon up neon
+  # (both listen on host port 5432, so run only one). Needs NEON_API_KEY and
+  # NEON_PROJECT_ID in .env, user `neon` / password `npg`, POSTGRES_SSLMODE=require.
+  neon:
+    container_name: neon-local-wedding
+    image: neondatabase/neon_local:latest
+    profiles: [neon]
+    ports:
+      - 5432:5432
+    environment:
+      NEON_API_KEY: ${NEON_API_KEY:-}
+      NEON_PROJECT_ID: ${NEON_PROJECT_ID:-}
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "localhost", "-p", "5432", "-U", "neon"]
       interval: 3s
       timeout: 3s
       retries: 40
+
   wedding:
     container_name: wedding
     build: .
@@ -30,12 +55,12 @@ services:
     environment:
       DEBUG: "True"
       PYTHONDONTWRITEBYTECODE: "1"
-      POSTGRES_SERVER: neon
-      POSTGRES_PORT: ${POSTGRES_PORT}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}  # Neon needs TLS; .env can override
+      POSTGRES_SERVER: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_SSLMODE: disable
     depends_on:
-      neon:
+      postgres:
         condition: service_healthy
+
+volumes:
+  postgres-data:
