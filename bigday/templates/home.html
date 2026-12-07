@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% load static versioned_static %}
+{% load static %}
 {% block page_head %}
     <!-- Custom CSS -->
-    <link href="{% versioned_static 'bigday/css/creative.css' %}" rel="stylesheet">
+    <link href="{% static 'bigday/css/creative.css' %}" rel="stylesheet">
 {% endblock %}
 {% block page_content %}
     {% include "partials/home/navbar.html" %}
@@ -25,7 +25,7 @@
     <!-- Automatically fit text based on screen size.-->
     <script src="{% static 'creative/js/jquery.fittext.js' %}"></script>
     <!-- Custom Theme JavaScript -->
-    <script src="{% versioned_static 'creative/js/creative.js' %}"></script>
+    <script src="{% static 'creative/js/creative.js' %}"></script>
     <!-- Client-side validation for the RSVP form -->
     <script src="{% static 'validator.js' %}"></script>
     <!-- RSVP name lookups: only guests on the guest list can respond -->

@@ -1,4 +1,4 @@
-{% load static versioned_static %}
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -43,7 +43,7 @@
 
     <!-- Bootstrap Core JavaScript -->
     <script src="{% static 'bootstrap-3.3.6-dist/js/bootstrap.min.js' %}"></script>
-    <script src="{% versioned_static 'bigday/js/footer.js' %}"></script>
+    <script src="{% static 'bigday/js/footer.js' %}"></script>
     <script>
         $(document).ready(function() {
             setFooterStyle();

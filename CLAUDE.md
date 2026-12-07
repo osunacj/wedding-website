@@ -20,14 +20,18 @@ Run tests:
 python manage.py test              # discovers tests under guests/tests/
 ```
 
+### Local database
+
+`docker compose up -d postgres` starts a local Postgres 18 container on host port 5432, using `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` from `.env`. Data persists in the `postgres-data` volume (`docker compose down -v` wipes it). For `runserver` on the host, set `POSTGRES_SERVER=localhost` in `.env`; the `wedding` compose service overrides it to `postgres`. The role needs `CREATEDB` for `manage.py test`.
+
 ### Testing against Neon locally
 
-Production Postgres is hosted on Neon. `docker-compose.yml` runs Neon Local, which creates a throwaway branch of the Neon project's default branch on start and deletes it on `docker compose down`. It needs `NEON_API_KEY` and `NEON_PROJECT_ID` in `.env`; see the comments in that file for the exact commands (it listens on host port 5432 with user `neon` / password `npg`, and requires `POSTGRES_SSLMODE=require`).
+Production Postgres is hosted on Neon. The `neon` compose service (profile `neon`, run it instead of `postgres`, since both use port 5432) is Neon Local: it creates a throwaway branch of the Neon project's default branch on start and deletes it on `docker compose down`. It needs `NEON_API_KEY` and `NEON_PROJECT_ID` in `.env`, user `neon` / password `npg`, and `POSTGRES_SSLMODE=require`: `docker compose --profile neon up -d neon`.
 
 ## Deployment (Docker)
 
 ```bash
-docker-compose up --build          # starts Neon Local + Django on port 8080
+docker-compose up --build          # starts local Postgres + Django on port 8080
 ```
 
 The Dockerfile's `CMD` runs collectstatic, migrate, and optional superuser creation automatically before starting nginx + gunicorn.
@@ -56,7 +60,7 @@ python manage.py wipe_guest_list                 # destructive — resets all gu
 
 Guests RSVP through a public form on the homepage, not through emailed/personalized invitation links — there is no invitation-sending system. A guest must find their own name on the guest list (`Guest`) to respond, and can also respond for any other guests on the list; each guest responded for gets their own `RSVP` row (with `submitted_by`), and `Guest.is_attending` mirrors their latest answer. There are no parties/households — that model was removed.
 
-CSV import expects a header row and a single `guest_name` column; the first word becomes the first name and the rest the last name.
+CSV import expects UTF-8 with a header row and `first_name,last_name` columns (`last_name` may be empty).
 
 ## Git Workflow
 
@@ -64,5 +68,5 @@ Use feature branches and PRs for non-trivial changes; direct commits to master i
 
 ## Gotchas
 
-- `docker-compose.yml` is local-only: its database is a throwaway Neon branch, deleted on `docker compose down`. Don't treat data written there as persistent.
+- `docker-compose.yml` is local-only. The default `postgres` service keeps data in a local volume; the optional `neon` service is a throwaway Neon branch deleted on `docker compose down`, so don't treat data written there as persistent.
 - The Fabric-based `fabfile.py` (`fab production deploy`) is a legacy deployment path targeting `czue.org`. Docker is the preferred path going forward.
