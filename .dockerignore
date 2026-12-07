@@ -6,3 +6,4 @@
 *.pyc
 static_root
 build_and_push.sh
+guest_list.csv
