@@ -65,6 +65,15 @@ section {
     padding: 50px 0;
 }
 
+/* Soft shadow along the top edge of a section whose background differs from
+   the one above it (white <-> cream .bg-secondary), so the division reads
+   like the section above sits slightly over the next (a lighter take on the
+   header photo's drop shadow). Sections sharing a background stay seamless. */
+section:not(.bg-secondary) + section.bg-secondary,
+section.bg-secondary + section:not(.bg-secondary) {
+    box-shadow: inset 0 12px 12px -12px rgba(0, 0, 0, .18);
+}
+
 .container-fluid {
     max-width: 1300px;
 }
@@ -631,6 +640,35 @@ header .header-content .header-content-inner p {
     line-height: 1.6;
 }
 
+/* Visas: one standalone note in the same style as the Program's
+   "Driving there" note, at the RSVP form's reading width. */
+.visa-note {
+    max-width: 640px;
+    margin: 30px auto 0;
+    text-align: left;
+}
+
+/* Same bordered box as the RSVP "Accept with pleasure" options
+   (.rsvp-option), turning the selected-option green on hover. */
+.visa-button {
+    display: inline-block;
+    margin-top: 24px;
+    padding: 14px 28px;
+    border: 1px solid #3a2a20;
+    color: #3a2a20;
+    font-family: 'Libre Baskerville', serif;
+    text-decoration: none;
+    transition: border-color .2s, background-color .2s, color .2s;
+}
+
+.visa-button:hover,
+.visa-button:focus {
+    border-color: #4f652c;
+    background-color: rgba(79, 101, 44, .08);
+    color: #4f652c;
+    text-decoration: none;
+}
+
 .program-item-note-photo {
     display: block;
     margin-top: 12px;
@@ -725,6 +763,25 @@ header .header-content .header-content-inner p {
 
 .hotel-card-code strong {
     color: #4f652c;
+}
+
+/* "Open in Google Maps" links on the hotel cards and the Program's
+   "Driving there" note: underlined in the site green, on their own line. */
+.map-link {
+    display: inline-block;
+    margin-top: 12px;
+    color: #4f652c;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.map-link:hover,
+.map-link:focus {
+    color: #a85c66;
+}
+
+.map-link .fa {
+    margin-right: 4px;
 }
 
 /* "How to book" dropdown on the official hotel card (native <details>). */
